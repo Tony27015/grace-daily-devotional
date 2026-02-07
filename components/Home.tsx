@@ -3,6 +3,7 @@ import { Scripture, ReadingProgress, ExploreItem } from '../types';
 import { getDailyInspiration } from '../services/geminiService';
 import { getFavorites } from '../services/favoritesService';
 import { getNotes } from '../services/notesService';
+import { getReadingProgress, fetchBibleData } from '../services/bibleService';
 
 interface HomeProps {
   onNavigate?: (view: string) => void;
@@ -16,12 +17,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
 
   const [favoritesCount, setFavoritesCount] = useState(0);
   const [notesCount, setNotesCount] = useState(0);
-
-  const readingProgress: ReadingProgress = {
-    book: "Romanos",
-    chapter: 8,
-    percentage: 75
-  };
+  const [readingProgress, setReadingProgress] = useState<ReadingProgress | null>(null);
 
   const exploreItems: ExploreItem[] = [
     {
@@ -71,7 +67,22 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
       const dailyVerse = await getDailyInspiration();
       setVerse(dailyVerse);
     };
+    const loadReadingProgress = async () => {
+      const progress = getReadingProgress();
+      if (progress) {
+        const bible = await fetchBibleData();
+        const book = bible.find(b => b.abbrev === progress.bookAbbrev);
+        const totalChapters = book ? book.chapters.length : 1;
+        const percentage = Math.round((progress.chapter / totalChapters) * 100);
+        setReadingProgress({
+          book: progress.bookName,
+          chapter: progress.chapter,
+          percentage
+        });
+      }
+    };
     fetchVerse();
+    loadReadingProgress();
     loadCounts();
   }, []);
 
@@ -122,18 +133,34 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
 
       {/* Reading Progress */}
       <section className="mb-14">
-        <div className="flex justify-between items-end mb-2">
-          <h3 className="font-serif text-3xl text-slate-900">
-            {readingProgress.book} {readingProgress.chapter}
-          </h3>
-          <span className="text-sm font-medium text-slate-900 mb-1">{readingProgress.percentage}%</span>
-        </div>
-        <div className="w-full bg-gray-100 h-[2px] rounded-full overflow-hidden">
-          <div 
-            className="bg-slate-900 h-full transition-all duration-1000 ease-out" 
-            style={{ width: `${readingProgress.percentage}%` }}
-          ></div>
-        </div>
+        {readingProgress ? (
+          <>
+            <div className="flex justify-between items-end mb-2">
+              <h3 className="font-serif text-3xl text-slate-900">
+                {readingProgress.book} {readingProgress.chapter}
+              </h3>
+              <span className="text-sm font-medium text-slate-900 mb-1">{readingProgress.percentage}%</span>
+            </div>
+            <div className="w-full bg-gray-100 h-[2px] rounded-full overflow-hidden">
+              <div
+                className="bg-slate-900 h-full transition-all duration-1000 ease-out"
+                style={{ width: `${readingProgress.percentage}%` }}
+              ></div>
+            </div>
+          </>
+        ) : (
+          <button
+            onClick={() => onNavigate && onNavigate('LEITURA')}
+            className="w-full text-left group"
+          >
+            <h3 className="font-serif text-3xl text-slate-900 group-hover:text-sage-green transition-colors">
+              Comece a Ler
+            </h3>
+            <p className="text-sm text-slate-500 font-light mt-1">
+              Toque aqui para iniciar sua leitura bíblica
+            </p>
+          </button>
+        )}
       </section>
 
       {/* Explore Section */}
